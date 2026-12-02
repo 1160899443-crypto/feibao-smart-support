@@ -28,3 +28,8 @@
     D  kb-system/portal/portal.err
     D  kb-system/portal/portal.out
      M kb-system/scripts/kb_index.py
+
+## 2026-12-03 02:39  修 git add 忽略路径告警
+
+     M kb-system/CHANGELOG.md
+     M kb-system/scripts/kb_push.sh

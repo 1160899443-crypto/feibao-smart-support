@@ -81,7 +81,8 @@ fi
 } >> "$KB/CHANGELOG.md"
 
 step "6/8 提交"
-git -c advice.addIgnoredFile=false add -A -- . ':!kb-system/backups' ':!kb-system/.secrets'
+# 忽略规则已写在 .gitignore；这里不能再带 ':!path' 排除式，否则新版 git 会对被忽略路径报 warning
+git -c advice.addIgnoredFile=false add -A -- .
 if git diff --cached --quiet; then
   echo "没有可提交的改动"
 else
