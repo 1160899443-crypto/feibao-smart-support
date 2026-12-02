@@ -25,7 +25,7 @@ case "$MODE" in
 <plist version=\"1.0\"><dict>
   <key>Label</key><string>com.feibao.kbpush</string>
   <key>ProgramArguments</key><array>
-    <string>/bin/bash</string><string>$KB/scripts/kb_push.sh</string><string>--auto</string>
+    <string>$PY</string><string>$KB/scripts/kb_push_launch.py</string><string>--auto</string>
   </array>
   <key>WorkingDirectory</key><string>$HOME/Library/Logs</string>
   <key>StartInterval</key><integer>1800</integer>
