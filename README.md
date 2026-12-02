@@ -30,23 +30,33 @@ feibao-smart-support/
   git clone <本仓库地址> ~/.claude/skills/feibao-smart-support
   ```
 
-## 多人共同维护流程
+## 多人共同维护流程（PR 审核制）
 
-1. **同步最新知识库**：
+> `main` 是正式分支，**任何人都不要直接往 `main` 提交**。统一走：**新建分支 → 提交 → 发起 PR → 仓库主审核 → 合并**。
+
+1. **同步最新代码**：
    ```bash
    cd ~/.agents/skills/feibao-smart-support
-   git pull
+   git pull origin main
    ```
-2. **补充/修订口径或新增原始截图**：
-   - 修改 `references/` 下对应 Markdown 文档；
+2. **从 `main` 新建分支**（命名 `updates/日期-主题`）：
+   ```bash
+   git checkout -b updates/2026-12-02-境外住宿超标 main
+   ```
+3. **改内容**：
+   - 新口径先写 `updates/日期-主题/change.md`，配图放同目录 `assets/`；
+   - 确认后再落到 `references/` 下对应 Markdown 文档；
    - 新增截图一律先脱敏（遮挡姓名/手机号/银行卡号/身份证号），保持**无红框原始底图**存入 `references/系统截图/`，不要把红框直接画死在原图上。
-3. **提交共享给全员**：
+4. **提交并推分支**（**不要推 `main`**）：
    ```bash
    git add .
    git commit -m "docs: 补充xxx业务口径/截图"
-   git push
+   git push origin HEAD
    ```
-   > 不熟悉命令行的同事，也可以直接在 GitHub 网页端打开 `references/` 下对应 `.md` 文件点击编辑图标在线修改并 Commit。
+5. **在 GitHub 发起 Pull Request**：base 选 `main`，按模板写清「改了什么 / 依据 / 是否实测」。
+6. **仓库主审核后合并**：看 `change.md` 和文件 diff → Approve → Merge → 删除分支。合并后其他人 `git pull` 即同步。
+
+> 不会命令行的同事：直接在 GitHub 网页打开要改的文件点铅笔编辑，提交时选 **Create a new branch for this commit and start a pull request**，同样会走 PR 审核，不会被直接写进 `main`。
 
 ## 动态画红框脚本用法
 
