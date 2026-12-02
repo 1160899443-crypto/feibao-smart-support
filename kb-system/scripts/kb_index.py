@@ -100,9 +100,15 @@ def build():
         "docs": docs,
     }
     os.makedirs(os.path.dirname(INDEX), exist_ok=True)
-    with open(INDEX, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=1)
-    print("索引已生成: " + INDEX)
+    # generated_at 每次都变；内容没变就不重写，避免定时任务产生纯噪音提交
+    a = dict(old); b = dict(payload)
+    a.pop("generated_at", None); b.pop("generated_at", None)
+    if old and a == b:
+        print("索引未变化，不重写: " + INDEX)
+    else:
+        with open(INDEX, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+        print("索引已生成: " + INDEX)
     print("文档 " + str(len(docs)) + " 篇 / 图片 " + str(images) + " 张 / 正文 " +
           str(payload["total_bytes"]) + " 字节")
 

@@ -20,3 +20,11 @@
      M kb-system/meta/index.json
      M kb-system/portal/portal.err
      M kb-system/scripts/install_schedule.sh
+
+## 2026-12-03 02:38  修复自动提交噪音：索引幂等 + 忽略 portal 运行日志
+
+     M .gitignore
+     M kb-system/CHANGELOG.md
+    D  kb-system/portal/portal.err
+    D  kb-system/portal/portal.out
+     M kb-system/scripts/kb_index.py

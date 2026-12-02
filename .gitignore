@@ -6,6 +6,8 @@ kb-system/backups/*.out
 kb-system/backups/*.err
 kb-system/portal/URL.txt
 kb-system/portal/*.log
+kb-system/portal/*.out
+kb-system/portal/*.err
 kb-system/portal/*.pid
 kb-system/bin/
 kb-system/meta/*.tmp
