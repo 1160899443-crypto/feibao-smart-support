@@ -1,0 +1,120 @@
+# kb-system —— 共享知识库的治理层
+
+这个目录是**唯一允许新增文件的地方**（除了 references/ 里按变更包合并正文）。
+范本原件（references/、SKILL.md、README.md、scripts/、updates/）由朋友的仓库提供，本目录只做三件事：
+**守住原件、把改动收进变更包、把成果推上 GitHub。**
+
+---
+
+## 一、一分钟上手
+
+```bash
+cd /Users/cuiyuanke/Documents/cuiyuanke-workbench/工作区/工作/共享知识库系统/01-知识库改动
+
+./kb-system/scripts/portal.py                 # 起门户（默认 7801，账号密码见下）
+./kb-system/scripts/kb_tunnel.sh start        # 起公网隧道，地址写进 portal/URL.txt
+./kb-system/scripts/kb_push.sh --msg "说明"   # 改完了，一键校验+快照+提交+推送
+./kb-system/scripts/kb_doctor.py              # 体检，8 项，红了就照提示修
+```
+
+门户账号密码在这个文件里（不进 git）：
+
+```bash
+cat kb-system/.secrets/portal.json
+```
+
+---
+
+## 二、目录职责
+
+| 目录 | 放什么 | 谁写 |
+|---|---|---|
+| references/ | 20 篇知识正文 + 121 张截图 | **只由合并写**，禁止手改 |
+| SKILL.md | 给 AI 装的说明书（七条红线） | 禁止手改 |
+| scripts/ | 范本自带脚本 | 禁止手改 |
+| updates/ | 范本自带的更新记录 | 禁止手改 |
+| **kb-system/** | 治理层：清单、门禁、门户、快照、日志 | 本次新增，随便加 |
+| **changes/** | 每次改动的变更包（改了哪篇、为什么、谁核过） | 人写，一改一个目录 |
+
+单向数据流：**人写 changes/ → 合并进 references/ → 重建清单 → 门禁 → 推送**。
+反向不存在：没有人直接编辑 references/ 然后指望系统兜住。
+
+---
+
+## 三、九个脚本干什么
+
+| 脚本 | 一句话 | 常用 |
+|---|---|---|
+| kb_guard.py | 给原件记指纹，改了就报警；可上只读锁 | ```build``` / ```check``` / ```lock``` |
+| kb_lint.py | 五项门禁：结构、图片引用、红线词、敏感信息、删除熔断 | 直接跑，--json 给机器 |
+| kb_index.py | 生成 meta/index.json（门户和门禁都读它） | 改完 references 必跑 |
+| kb_push.sh | 八步一条龙：守卫→索引→门禁→快照→日志→提交→打标→推送 | --auto 给定时任务用 |
+| kb_sync.py | 看上游有没有新东西 / 拉下来 | check、pull |
+| kb_rollback.py | 回到某个提交 / 打救援分支 / 整包还原 | list、tag、snap、undo |
+| kb_doctor.py | 八项体检，一条命令看全身 | 出问题先跑它 |
+| portal.py | 只读门户：检索、浏览、看图 | 7801 |
+| kb_tunnel.sh | 公网隧道，同伴不装东西也能看 | start / stop / url |
+
+---
+
+## 四、日常三种场景
+
+**A. 只是看**
+浏览器开 http://本机IP:7801 ，或 portal/URL.txt 里的公网地址，输入账号密码。
+
+**B. 要改一篇**
+1. 复制 changes/_template/ 成 changes/$(date +%Y%m%d)-简述/
+2. 在包里写 change.md：改哪篇、改什么、依据是什么、谁核过
+3. 按包改 references/ 里那一篇（这是唯一允许直接改 references 的时刻）
+4. 跑 ```./kb-system/scripts/kb_push.sh --msg "改了XX"```
+   —— 它会依次校验、生成快照、写 CHANGELOG、提交、打 tag、推送，任何一步不过就停在原地。
+
+**C. 同步朋友的更新**
+```bash
+./kb-system/scripts/kb_sync.py check     # 看上游有没有新提交
+./kb-system/scripts/kb_sync.py pull      # 拉下来（工作区脏会拒绝，先 push）
+./kb-system/scripts/kb_index.py          # 重建清单
+```
+
+---
+
+## 五、出事了怎么办
+
+| 现象 | 处置 |
+|---|---|
+| 门禁报红线词 | 看提示的文件行号，改成本地复刻站的等价说法（不提 F12/DevTools/接口编码） |
+| 门禁报敏感信息 | 截图或正文里有手机号/身份证/卡号，打码重截；确认无误可 --allow-pii 降级 |
+| 守卫报漂移 | references 被手改了。```kb_guard.py check``` 看是哪几篇，确认是有意的就走变更包，不是就 ```git checkout -- references/``` |
+| 推不上去 | 先 ```kb_doctor.py``` 看代理；git 必须走 http://127.0.0.1:7897 |
+| 门户打不开 | ```kb_doctor.py``` 看进程与 /health；```tail kb-system/portal/portal.err``` |
+| 改坏了想回退 | ```kb_rollback.py list``` 找提交，```kb_rollback.py tag <sha>```（会先建救援分支） |
+| 快照还原 | ```kb_rollback.py snap <tar.gz 路径>``` |
+
+---
+
+## 六、为什么推的是 fork
+
+原仓库 1111111zhu/feibao-smart-support 是朋友的，本账号只有读权限（permissions.push=false）。
+所以工作副本是 fork：**1160899443-crypto/feibao-smart-support**，upstream 指向原仓库。
+要合回原仓库，在 GitHub 上开 Pull Request，由仓库所有者合并。
+
+---
+
+## 七、文件清单
+
+```
+kb-system/
+  README.md              本文件
+  scripts/               9 个脚本
+  meta/index.json        文档清单（门户、门禁共用）
+  meta/manifest.json     原件指纹
+  meta/sync-report.md    上游同步报告
+  backups/*.tar.gz       每次推送前的快照（最近 10 份）
+  backups/push.log       推送日志（谁、什么时候、推了什么）
+  portal/URL.txt         公网地址
+  portal/tunnel.log      隧道日志
+  .secrets/portal.json   门户账号密码（0600，不进 git）
+changes/
+  _template/change.md    变更包模板
+CHANGELOG.md             每次推送自动追加一行
+```

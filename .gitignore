@@ -1,5 +1,17 @@
+# 门户与运维产物，不进仓库
+kb-system/.secrets/
+kb-system/backups/*.tar.gz
+kb-system/backups/*.log
+kb-system/backups/*.out
+kb-system/backups/*.err
+kb-system/portal/URL.txt
+kb-system/portal/*.log
+kb-system/portal/*.pid
+kb-system/bin/
+kb-system/meta/*.tmp
+
+# 系统垃圾
 .DS_Store
-._*
 __pycache__/
 *.pyc
 .obsidian/
