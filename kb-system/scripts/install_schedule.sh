@@ -27,11 +27,11 @@ case "$MODE" in
   <key>ProgramArguments</key><array>
     <string>/bin/bash</string><string>$KB/scripts/kb_push.sh</string><string>--auto</string>
   </array>
-  <key>WorkingDirectory</key><string>$REPO</string>
+  <key>WorkingDirectory</key><string>$HOME/Library/Logs</string>
   <key>StartInterval</key><integer>1800</integer>
   <key>RunAtLoad</key><false/>
-  <key>StandardOutPath</key><string>$KB/backups/launchd-push.out</string>
-  <key>StandardErrorPath</key><string>$KB/backups/launchd-push.err</string>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/feibao-kbpush.out</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/feibao-kbpush.err</string>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>

@@ -81,7 +81,7 @@ fi
 } >> "$KB/CHANGELOG.md"
 
 step "6/8 提交"
-git add -A -- . ':!kb-system/backups' ':!kb-system/.secrets'
+git -c advice.addIgnoredFile=false add -A -- . ':!kb-system/backups' ':!kb-system/.secrets'
 if git diff --cached --quiet; then
   echo "没有可提交的改动"
 else
