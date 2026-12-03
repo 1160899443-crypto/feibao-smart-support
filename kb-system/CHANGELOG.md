@@ -144,3 +144,8 @@
      M kb-system/scripts/install_schedule.sh
      M kb-system/scripts/kb_entry.py
      M kb-system/scripts/kb_install_entry.py
+
+## 2026-12-03 14:37  kb: 同步治理层与内容更新（1 项文件变化）
+
+     M kb-system/CHANGELOG.md
+     M kb-system/portal/ADDRESS.txt
