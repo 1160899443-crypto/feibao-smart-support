@@ -99,11 +99,17 @@ echo "tag: $TAG"
 step "8/8 推送到 GitHub"
 PROXY="$(git config --get http.proxy)"
 [ -z "$PROXY" ] && PROXY="http://127.0.0.1:7897"
-if git -c http.proxy="$PROXY" push -q origin main --tags 2>&1; then
-  echo "推送成功: origin/main + $TAG"
+if git -c http.proxy="$PROXY" push -q origin main 2>&1; then
+  echo "推送成功: origin/main"
 else
   echo "推送失败：检查代理与凭据（gh auth status）。本地提交与快照都在，网络恢复后重跑本脚本即可。"
   exit 1
+fi
+# 标签单独推：远端若已有同名标签（历史 tag 被改过）不阻塞分支同步
+if git -c http.proxy="$PROXY" push -q origin "refs/tags/$TAG" 2>&1; then
+  echo "标签已推送: $TAG"
+else
+  echo "标签 $TAG 未推送（远端已有同名标签），分支已同步，不影响使用"
 fi
 
 echo ""

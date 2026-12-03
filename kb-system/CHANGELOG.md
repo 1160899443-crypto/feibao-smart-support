@@ -46,3 +46,9 @@
      M kb-system/README.md
      M kb-system/meta/manifest.json
      M kb-system/scripts/install_schedule.sh
+
+## 2026-12-03 09:21  推送脚本：标签单独推，远端同名标签不再阻塞分支同步
+
+     M kb-system/CHANGELOG.md
+     M kb-system/meta/manifest.json
+     M kb-system/scripts/kb_push.sh
