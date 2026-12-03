@@ -14,8 +14,13 @@
   5 校验     --apply 才合并进 references/，随后 kb_guard build + kb_lint + 回读
 
 默认不合并：只生成变更包与预览。
+
+写入纪律（C4/C5）：--apply 必须同时给 --confirm <确认码>，确认码=预览里的那一个。
+确认码由拟写入正文算出，正文一变确认码就变，所以「确认过的内容」与「写入的内容」必然同一份。
+没有确认码或对不上，一律拒绝写入，退出码 2。
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -159,6 +164,10 @@ def build_block(target_doc, title, body):
     return "%s %s\n\n%s\n" % (lv, title, body)
 
 
+def confirm_token(block):
+    return hashlib.sha256(block.encode("utf-8")).hexdigest()[:8]
+
+
 def write_change_pkg(kind, target, group, reason, block, qtext, hits, title):
     stamp = time.strftime("%Y%m%d-%H%M%S")
     d = os.path.join(CHANGES, stamp + "-" + slugify(title))
@@ -170,6 +179,7 @@ def write_change_pkg(kind, target, group, reason, block, qtext, hits, title):
     L.append("- 提出人：用户（会话内提供）")
     L.append("- 执行人：kb_ingest.py 自动生成，待人工复核")
     L.append("- 变更类型：%s" % kind)
+    L.append("- 确认码：%s（用户复核后写入时必须原样带回，否则拒绝写入）" % confirm_token(block))
     L.append("- 涉及文档：%s" % target)
     L.append("- 归类理由：%s（分组 %s）" % (reason, group))
     L.append("- 结论来源：用户原话（会话原文，未做外部推断）")
@@ -211,6 +221,7 @@ def write_change_pkg(kind, target, group, reason, block, qtext, hits, title):
     L.append("- 快照文件：kb_push.sh 自动生成")
     open(os.path.join(d, "change.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
     open(os.path.join(d, "proposed.md"), "w", encoding="utf-8").write(block)
+    open(os.path.join(d, ".confirm"), "w", encoding="utf-8").write(confirm_token(block) + chr(10))
     return d
 
 
@@ -226,6 +237,7 @@ def main():
     ap.add_argument("--title")
     ap.add_argument("--group")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--confirm", help="预览里的确认码；--apply 时必须一致，否则拒绝写入")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
@@ -286,8 +298,27 @@ def main():
 
     pkg = write_change_pkg(kind, target, group, reason, block, raw, hits, title)
     result["change_pkg"] = os.path.relpath(pkg, REPO)
+    token = confirm_token(block)
+    result["confirm"] = token
 
     if a.apply:
+        got = (a.confirm or "").strip().lower()
+        if got != token:
+            result.update({"applied": False, "refused": "confirm_mismatch"})
+            if a.json:
+                print(json.dumps(result, ensure_ascii=False, indent=1))
+            else:
+                print("① 判断：%s" % kind)
+                print("② 定位：%s（分组 %s；%s）" % (target, group, reason))
+                print("⑤ 拒绝写入：未拿到确认码。变更包已留在 %s"
+                      % os.path.relpath(pkg, REPO))
+                print("   复核通过后执行：--apply --confirm %s（收到：%s）"
+                      % (token, got or "无"))
+            return 2
+        with open(os.path.join(pkg, ".approved"), "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"token": token, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                                 "repo": REPO, "target": target}, ensure_ascii=False) + chr(10))
+
         abs_t = os.path.join(REPO, target)
         os.makedirs(os.path.dirname(abs_t), exist_ok=True)
         old = ""
@@ -321,6 +352,7 @@ def main():
         print("   查重：%s §%s L%d 重合 %s" % (h["doc"], h["title"], h["line"], h["contain"]))
     print("③ 组稿：%d 字，%d 行" % (len(block), block.count("\n")))
     print("④ 预览：变更包 %s" % os.path.relpath(pkg, REPO))
+    print("   确认码：%s（我复核同意后，才用 --apply --confirm %s 写入）" % (token, token))
     print("----- 拟写入内容 -----")
     print(block.rstrip())
     print("----- 预览结束 -----")

@@ -124,8 +124,8 @@ cat kb-system/.secrets/portal.json
 PY=/Users/cuiyuanke/.local/bin/python3
 # 只预览，不写正文（默认行为）
 $PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题
-# 确认要合并，才加 --apply
-$PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题 --apply
+# 预览末尾会给「确认码」；复核同意后才带上它写入
+$PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题 --apply --confirm 3f9a1c2d
 ```
 
 | 步 | 干什么 | 判定 / 产出 |
@@ -138,7 +138,24 @@ $PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题 --app
 
 默认只到第 ④ 步，正文不动。这条规矩是有意的：**先把预览摆到人眼前，再由人决定合不合**。
 
-## 九、文件清单
+## 九、写入纪律（硬规则：没你点头，一个字节都不许进 references/）
+
+公共知识库的正文属于「宁可慢、不可错」的部分，所以写入被做成三道锁，任何人（包括我）都绕不过去：
+
+1. **先预览**：`kb_ingest.py --text "…" --title "…"` 只生成 `changes/<时间>-<标题>/` 变更包，references/ 不动。
+2. **拿确认码**：预览第 ④ 步会打印「确认码：xxxxxxxx」（8 位）。它由**拟写入正文**算出，正文改一个字确认码就变——所以「你同意的那份」和「真正写进去的」必然是同一份。
+3. **复核同意才写**：`--apply --confirm xxxxxxxx`。不带确认码、或确认码对不上，一律 **退出码 2、拒绝写入**，并告诉你正确的确认码是什么。
+
+写入成功后自动落 `.approved`（确认码 / 时间 / 目标文件），再跑 索引 → 守卫 → 门禁 三道，最后把文件重新上只读锁（0444）。
+
+不允许的做法：
+
+- 跳过预览直接改 references/（守卫会报未登记变更，推送前也拦）；
+- 把别人留下的变更包直接合并，不问你；
+- 用脚本批量往 references/ 追加正文；
+- 「顺手」把待合并的变更包一起推上去当已生效内容。
+
+## 十、文件清单
 
 ```
 kb-system/
@@ -156,5 +173,6 @@ kb-system/
   .secrets/portal.json   门户账号密码（0600，不进 git）
 changes/
   _template/change.md    变更包模板
+  <时间>-<标题>/         每个待复核变更：change.md + proposed.md + .confirm（复核通过后多一个 .approved）
 CHANGELOG.md             每次推送自动追加一行
 ```
