@@ -41,7 +41,7 @@ cat kb-system/.secrets/portal.json
 
 ---
 
-## 三、九个脚本干什么
+## 三、十一个脚本干什么
 
 | 脚本 | 一句话 | 常用 |
 |---|---|---|
@@ -55,6 +55,8 @@ cat kb-system/.secrets/portal.json
 | portal.py | 只读门户：检索、浏览、看图 | 7801 |
 | kb_tunnel_lhr.sh | 公网隧道主通道：SSH 反向隧道到 localhost.run，免账号、不掉 429 | 直接跑，Ctrl-C 结束 |
 | kb_tunnel.sh | 公网隧道备用通道：cloudflared quick tunnel | start / stop / url |
+| kb_url_watch.py | 盯隧道日志，域名一变就同步 URL.txt 与 ADDRESS.txt | 常驻，launchd 托管 |
+| kb_ingest.py | 智能更新五步：查重→定位→组稿→预览→合并校验 | --text / --file，加 --apply 才写 |
 
 ---
 
@@ -114,18 +116,41 @@ cat kb-system/.secrets/portal.json
 
 两套都只把 127.0.0.1:7801 反代出去，鉴权仍在门户这一层（HTTP Basic）。
 
-## 八、文件清单
+## 八、智能更新（kb_ingest.py，五步）
+
+来了一条新内容，不要直接手改 references/，先让脚本判一遍：
+
+```bash
+PY=/Users/cuiyuanke/.local/bin/python3
+# 只预览，不写正文（默认行为）
+$PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题
+# 确认要合并，才加 --apply
+$PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题 --apply
+```
+
+| 步 | 干什么 | 判定 / 产出 |
+|---|---|---|
+| ① 查重 | 与 references/ 全部小节做中文二元词比对 | 重合 ≥0.60 判「已存在」并给出文件:行号；0.30–0.60 或词形 ≥0.18 判「需修改」；其余判「新增」 |
+| ② 定位 | 关键词归组到 01–05 | 输出目标路径与归类理由，可 --group 覆盖 |
+| ③ 组稿 | 跟着目标文档的标题层级走 | 改既有文档用其主用层级；新建文档补一级标题（门禁 E1 要求） |
+| ④ 预览 | 落 changes/<时间>-<slug>/ | change.md（填好的变更包）+ proposed.md（拟写入正文） |
+| ⑤ 校验 | 仅 --apply | 追加→回读命中→kb_index→kb_guard build→kb_lint，四项全 0 才算成，末了把文件重新上只读锁 |
+
+默认只到第 ④ 步，正文不动。这条规矩是有意的：**先把预览摆到人眼前，再由人决定合不合**。
+
+## 九、文件清单
 
 ```
 kb-system/
   README.md              本文件
-  scripts/               9 个脚本
+  scripts/               11 个脚本（含 kb_ingest.py、kb_url_watch.py）
   meta/index.json        文档清单（门户、门禁共用）
   meta/manifest.json     原件指纹
   meta/sync-report.md    上游同步报告
   backups/*.tar.gz       每次推送前的快照（最近 10 份）
   backups/push.log       推送日志（谁、什么时候、推了什么）
-  portal/URL.txt         公网地址
+  portal/URL.txt         公网地址（不进 git，每次换域名都变）
+  portal/ADDRESS.txt     地址簿（进 git，同伴可拿 raw 链接查当前地址）
   portal/tunnel.log      云隧道日志（cloudflared 备用通道）
   portal/tunnel-lhr.log  SSH 隧道日志（localhost.run 主通道，超 2MB 自动轮转）
   .secrets/portal.json   门户账号密码（0600，不进 git）

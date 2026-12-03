@@ -66,3 +66,12 @@
      M kb-system/scripts/install_schedule.sh
      M kb-system/scripts/kb_tunnel_lhr.sh
     ?? kb-system/scripts/kb_url_watch.py
+
+## 2026-12-03 09:44  新增智能更新流水线 kb_ingest.py 与地址簿 ADDRESS.txt
+
+     M kb-system/CHANGELOG.md
+     M kb-system/README.md
+     M kb-system/scripts/kb_url_watch.py
+    ?? "changes/20261203-094339-\350\264\271\347\224\250\345\210\206\346\221\212\351\207\215\346\226\260\347\224\237\346\210\220\345\220\216\350\241\214\346\225\260\347\277\273\345\200\215/"
+    ?? kb-system/portal/
+    ?? kb-system/scripts/kb_ingest.py

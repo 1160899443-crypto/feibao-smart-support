@@ -20,6 +20,9 @@ KB = os.environ.get("KB_DIR") or os.path.expanduser(
 )
 LOG = os.path.join(KB, "portal", "tunnel-lhr.log")
 URL = os.path.join(KB, "portal", "URL.txt")
+# 地址簿：URL.txt 不进仓库（每次换域名都变），ADDRESS.txt 进仓库，
+# 同伴可以拿 raw 链接随时查"当前有效地址"，不用问人。
+ADDR = os.path.join(KB, "portal", "ADDRESS.txt")
 TAIL = 200000  # 只读日志尾部 200KB，日志轮转到 2MB 也不怕
 
 # 域名形如 463f3eb1032644.app.lhr.life；日志里有时带 https://，有时不带，两种都认
@@ -52,6 +55,11 @@ def write(url):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(url + chr(10))
     os.replace(tmp, URL)  # 原子替换：读的一方永远看不到半个域名
+    body = time.strftime("%Y-%m-%d %H:%M:%S") + chr(10) + url + chr(10)
+    tmp2 = ADDR + ".tmp"
+    with open(tmp2, "w", encoding="utf-8") as f:
+        f.write(body)
+    os.replace(tmp2, ADDR)
 
 
 def sync(verbose=True):
@@ -59,7 +67,7 @@ def sync(verbose=True):
     if not host:
         return None
     url = "https://" + host
-    if url == current():
+    if url == current() and os.path.exists(ADDR):
         return url
     write(url)
     if verbose:
