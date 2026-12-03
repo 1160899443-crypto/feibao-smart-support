@@ -1,0 +1,45 @@
+#!/bin/bash
+# kb_tunnel_lhr.sh — 公网通道（SSH 反向隧道，localhost.run，无需账号）
+#
+# 为什么有这条：cloudflared quick tunnel 在部分网络出口会被 Cloudflare 限流
+# （日志 "quick tunnel provisioning failed with status 429"），此时没有可用的公网地址。
+# 这条通道走 ssh -R，出口只需放通 22/443，拿到的域名形如 https://xxxx.app.lhr.life。
+# 域名每次重连都会变，脚本会把最新地址写进 kb-system/portal/URL.txt。
+#
+# 用法：直接运行（前台常驻，launchd 用 KeepAlive 拉起）
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# 装在 ~/.local/bin 时 HERE 不是仓库，改为从固定位置找仓库
+KB="${KB_DIR:-$HOME/Documents/cuiyuanke-workbench/工作区/工作/共享知识库系统/01-知识库改动/kb-system}"
+PORTFILE="$KB/portal/PORT.txt"
+URLFILE="$KB/portal/URL.txt"
+LOGFILE="$KB/portal/tunnel-lhr.log"
+
+PORT=7801
+[ -f "$PORTFILE" ] && PORT="$(tr -dc '0-9' < "$PORTFILE")"
+mkdir -p "$KB/portal"
+
+# 日志超过 2MB 就轮转一次
+if [ -f "$LOGFILE" ] && [ "$(wc -c < "$LOGFILE" | tr -d ' ')" -gt 2097152 ]; then
+  mv -f "$LOGFILE" "$LOGFILE.1"
+fi
+
+printf '%s 启动%n' "" >/dev/null 2>&1
+echo "$(date '+%Y-%m-%d %H:%M:%S') start lhr tunnel -> 127.0.0.1:$PORT" >> "$LOGFILE"
+
+ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+    -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+    -o ExitOnForwardFailure=yes -T \
+    -R 80:127.0.0.1:"$PORT" nokey@localhost.run 2>&1 |
+while IFS= read -r line; do
+  echo "$(date '+%Y-%m-%d %H:%M:%S') $line" >> "$LOGFILE"
+  u="$(printf '%s' "$line" | grep -oE 'https://[a-z0-9]+\.(app\.lhr\.life|lhr\.life)' | head -1)"
+  if [ -n "$u" ]; then
+    printf '%s\n' "$u" > "$URLFILE.tmp" && mv -f "$URLFILE.tmp" "$URLFILE"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') URL $u" >> "$LOGFILE"
+  fi
+done
+
+echo "$(date '+%Y-%m-%d %H:%M:%S') ssh exited" >> "$LOGFILE"
+exit 1
