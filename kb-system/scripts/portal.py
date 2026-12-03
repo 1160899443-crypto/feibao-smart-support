@@ -14,6 +14,7 @@
 鉴权: HTTP Basic，全站生效；密码在 .secrets/portal.json，不进 git。
 """
 import base64
+import gzip
 import hashlib
 import html
 import json
@@ -179,13 +180,17 @@ def esc(s):
 
 
 IMGBASE = {"dir": ""}
+IMG_CACHE = {}
+IMG_CACHE_LOCK = threading.Lock()
 
 
 def img_src(src):
     if src.startswith(("http://", "https://", "data:")):
         return src
     t = posixpath.normpath(posixpath.join(IMGBASE["dir"], src.replace("%20", " ")))
-    return "/img?p=" + urllib.parse.quote(t)
+    # 带 w 参数：门户按需缩放后再传。原图 170KB 穿免费隧道要几十秒，
+    # 缩到 1400px 宽约 40-60KB，点开大图也能秒开；要看原图像素走 /img 不带 w。
+    return "/img?p=" + urllib.parse.quote(t) + "&w=1200"
 
 
 def inline(s):
@@ -411,11 +416,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write("需要账号密码".encode("utf-8"))
 
-    def send(self, code, body, ctype="text/html; charset=utf-8", cache=False):
+    def send(self, code, body, ctype="text/html; charset=utf-8", cache=False, max_age=86400):
+        # 公网隧道 RTT 常在 1-3 秒，正文不压缩时 68KB 的文档页要传好几秒。
+        # 文本类响应一律按需 gzip：同伴端浏览器自带解压，肉眼可见地快一截。
+        gz = False
+        if (isinstance(body, bytes) and len(body) > 1024
+                and "gzip" in self.headers.get("Accept-Encoding", "").lower()
+                and (ctype.startswith("text/") or ctype.startswith("application/json"))):
+            body = gzip.compress(body, 6)
+            gz = True
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "public, max-age=300" if cache else "no-store")
+        self.send_header("Cache-Control", ("public, max-age=" + str(max_age)) if cache else "no-store")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -438,7 +454,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path.path == "/doc":
                 self.doc(qs.get("p", [""])[0])
             elif path.path == "/img":
-                self.asset(qs.get("p", [""])[0], image=True)
+                self.asset(qs.get("p", [""])[0], image=True, qs=qs)
             elif path.path == "/raw":
                 self.asset(qs.get("p", [""])[0], image=False)
             elif path.path == "/api/status":
@@ -514,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
                       '<span><a href="/raw?p=' + urllib.parse.quote(relp) + '">看原文</a></span></div>')
         self.send(200, page((meta["title"] if meta else relp) + " · 知识库", body + footer, cur=relp))
 
-    def asset(self, relp, image=True):
+    def asset(self, relp, image=True, qs=None):
         relp = urllib.parse.unquote(relp)
         full = os.path.normpath(os.path.join(REPO, relp))
         if not full.startswith(REPO) or not os.path.exists(full):
@@ -523,9 +539,57 @@ class Handler(BaseHTTPRequestHandler):
         ext = os.path.splitext(full)[1].lower()
         ctype = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
                  "gif": "image/gif", "webp": "image/webp", "md": "text/plain; charset=utf-8"}.get(ext[1:], "application/octet-stream")
+        if image and qs:
+            try:
+                want = int(qs.get("w", ["0"])[0])
+            except (ValueError, IndexError):
+                want = 0
+            if want and ext in (".png", ".jpg", ".jpeg", ".webp"):
+                got = thumb(full, want, ext)
+                if got:
+                    self.send(200, got[0], got[1], cache=True, max_age=604800)
+                    return
         with open(full, "rb") as f:
             data = f.read()
         self.send(200, data, ctype, cache=image)
+
+
+def thumb(full, want, ext):
+    """按宽度缩放图片并缓存（键含 mtime，原图改了自动失效）。失败返回 None。"""
+    try:
+        key = (full, os.path.getmtime(full), want, ext)
+    except OSError:
+        return None
+    with IMG_CACHE_LOCK:
+        hit = IMG_CACHE.get(key)
+    if hit:
+        return hit
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(full)
+        if im.width > want:
+            h = max(1, round(im.height * want / float(im.width)))
+            im = im.resize((want, h), Image.LANCZOS)
+        # 截图缩放后一律转 JPEG：PNG 在缩放后反而更大（文字边缘抗锯齿噪点
+        # 无法被 deflate 吃掉，1298px 截图缩到 1400px 从 172KB 涨到 306KB）。
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            bg.paste(im, mask=im.split()[-1])
+            im = bg
+        else:
+            im = im.convert("RGB")
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=82, optimize=True)
+        out, ct = buf.getvalue(), "image/jpeg"
+    except Exception:
+        return None
+    with IMG_CACHE_LOCK:
+        if len(IMG_CACHE) > 120:
+            IMG_CACHE.clear()
+        IMG_CACHE[key] = (out, ct)
+    return (out, ct)
 
 
 def main():

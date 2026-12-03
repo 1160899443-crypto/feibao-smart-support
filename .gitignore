@@ -12,6 +12,8 @@ kb-system/portal/*.log
 kb-system/portal/*.out
 kb-system/portal/*.err
 kb-system/portal/*.pid
+kb-system/portal/.last-speed-switch
+kb-system/portal/PORT.txt
 kb-system/bin/
 kb-system/meta/*.tmp
 

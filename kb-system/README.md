@@ -12,7 +12,7 @@
 cd /Users/cuiyuanke/Documents/cuiyuanke-workbench/工作区/工作/共享知识库系统/01-知识库改动
 
 ./kb-system/scripts/portal.py                 # 起门户（默认 7801，账号密码见下）
-./kb-system/scripts/kb_tunnel_lhr.sh          # 起公网隧道（localhost.run，免账号），地址写进 portal/URL.txt
+./kb-system/scripts/kb_tunnel_lhr.sh          # 起公网隧道（localhost.run，免账号），地址写进 portal/URL-lhr.txt
 ./kb-system/scripts/kb_push.sh --msg "说明"   # 改完了，一键校验+快照+提交+推送
 ./kb-system/scripts/kb_doctor.py              # 体检，8 项，红了就照提示修
 ```
@@ -55,7 +55,8 @@ cat kb-system/.secrets/portal.json
 | portal.py | 只读门户：检索、浏览、看图 | 7801 |
 | kb_tunnel_lhr.sh | 公网隧道主通道：SSH 反向隧道到 localhost.run，免账号、不掉 429 | 直接跑，Ctrl-C 结束 |
 | kb_tunnel.sh | 公网隧道备用通道：cloudflared quick tunnel | start / stop / url |
-| kb_url_watch.py | 盯隧道日志，域名一变就同步 URL.txt 与 ADDRESS.txt | 常驻，launchd 托管 |
+| kb_entry.py | 地址调度：盯两条隧道，按「活着 + 不慢」挑一个写进地址簿 | 常驻（launchd），--once 手动跑一轮 |
+| kb_url_watch.py | 上一代地址监听，已被 kb_entry.py 取代并卸载 | 仅留档 |
 | kb_ingest.py | 智能更新五步：查重→定位→组稿→预览→合并校验 | --text / --file，加 --apply 才写 |
 
 ---
@@ -119,9 +120,12 @@ cat kb-system/.secrets/portal.json
 
 两条免账号通道都保证不了单条长期可用，所以**同时跑**，由 `kb_entry.py`（launchd 任务 com.feibao.kbentry，每 20 秒一轮）决定地址簿指向谁：
 
-1. 当前地址还通 → 什么都不改，避免地址来回抖；
-2. 当前不通 → 按 cf → lhr → fixed 顺序探 `/health`（每个 8 秒超时），第一个 200 的写进 URL.txt 与 ADDRESS.txt；
-3. 全都不通 → 只记日志，地址簿保留最后一次可用值。
+1. 候选地址从三份通道文件 + 两份隧道日志尾部（`tunnel-cfq.log` / `tunnel-lhr.log`，只读末 400KB）+ 当前 `URL.txt` 现取现拼——**日志比文件可信**，文件常停在已死域名上。
+2. 先探当前地址：通且不慢就什么都不改；通但比另一条慢 3 秒以上、且慢过 6 秒，才切换（带 10 分钟冷却，写 `portal/.last-speed-switch`），避免地址来回抖。
+3. 当前不通时先给它一次 25 秒复查（免费隧道到对端常 10 秒以上，8 秒会误判成死），复查仍不通再按候选顺序探，第一个 200 的写进 `URL.txt` 与 `ADDRESS.txt`。
+4. 全都不通 → 只记日志，地址簿保留最后一次可用值。
+
+排障：`python3 kb-system/scripts/kb_entry.py --once` 立刻跑一轮并打印「当前入口」；加 `KB_DEBUG=1` 打印每个候选的探活耗时。
 
 各通道只写自己的文件：cf 写 `portal/URL-cf.txt`，lhr 写 `portal/URL-lhr.txt`（都在 .gitignore 里）。只有 kb_entry.py 写 `URL.txt` 与 `ADDRESS.txt`——**地址簿只有一个写者**，这是 2026-12-03 两个写者互相覆盖之后定下的规矩。
 
@@ -137,7 +141,22 @@ cat kb-system/.secrets/portal.json
 1. `kb_url_watch.py` 只判断 ADDRESS.txt 存不存在就早退，地址簿永远停在第一次写入的域名上 → 改为比对最后一行地址（addr_ok()）。该脚本已被 kb_entry.py 取代并卸载。
 2. 隧道脚本被复制到 `~/.local/bin` 后再运行，脚本里用 `dirname $0/..` 推 KB，推出 `~/.local`，日志与 URL-cf.txt 全写到不存在的 `~/.local/portal/` → 报 `line 17: .../portal/tunnel-cfq.log: No such file or directory`，cf 通道永远拿不到地址。修法：KB 固定按 `$KB_DIR` 或仓库绝对路径解析，并先 `mkdir -p "$KB/portal"`。
 
-### 7.4 想「一个地址永不变」
+3. 装机副本会过期：`~/.local/bin/feibao-tunnel-lhr.sh` 是 09:34 的旧版，仍往 `URL.txt` 写，和仓库版打架；它由 launchd 上下文执行时 `mv` 还报 `Operation not permitted`（交互 shell 里同一条命令却成功）。**根治**：两个隧道 plist 的 `ProgramArguments` 直接指向仓库里的 `kb-system/scripts/kb_tunnel_*.sh`，不再经过 `~/.local/bin` 副本——仓库改了即刻生效，不存在「装的那份和仓库那份不一样」。
+
+### 7.4 慢网络优化：gzip + 图片按需缩放（2026-12-03）
+
+免费隧道真正的瓶颈是**上行字节数**（实测 cf 约 6–8 KB/s），不是延迟。所以门户改成「先减重、再谈快」：
+
+| 改动 | 效果（实测） |
+|---|---|
+| 文本响应 gzip（>1KB 的 text/json，加 `Vary: Accept-Encoding`） | 一篇 68,494B 的文档 → 18,160B（3.8×） |
+| 图片链接自动带 `&w=1200`，服务端用 Pillow 缩放后**转 JPEG q82** | 1298px 截图 172,320B → 80,719B；经 cf 从 21–27s 降到 3.5s，经 lhr 从 502 变成 6.1s |
+| 静态资源 `Cache-Control: max-age=604800`（缩略图）/ `86400`（文档与图片） | 同伴第二次打开不再重新下载 |
+| `<img loading="lazy">` | 一页 26 张图只加载当前视口那几张 |
+
+坑：**PNG 缩放后反而更大**（同一张图缩到 1400px 是 306KB、1000px 是 184KB，比原图还大——截图文字边缘的抗锯齿噪点压不下去）。所以缩略图一律转 JPEG；要看原图像素就去掉 `w` 参数走原图。
+
+### 7.5 想「一个地址永不变」
 
 只有 fixed 通道能做到：买域名（.top/.xyz 首年约 ¥10–30）→ NS 改成 Cloudflare 给的两个 → `cloudflared tunnel login` → 跑 `kb_setup_named_tunnel.sh <根域名> kb`，脚本自动建隧道、绑 DNS、停 lhr、装 com.feibao.kbtunnel-cf、写地址簿并探测 /health，200 才算成功。
 

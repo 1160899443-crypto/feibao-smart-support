@@ -127,3 +127,12 @@
 
      M kb-system/CHANGELOG.md
      M kb-system/portal/ADDRESS.txt
+
+## 2026-12-03 13:52  可用性加固：地址调度按耗时选路+日志候选、隧道plist直连仓库脚本、门户gzip与图片JPEG缩略图
+
+     M .gitignore
+     M kb-system/CHANGELOG.md
+     M kb-system/README.md
+     M kb-system/portal/ADDRESS.txt
+     M kb-system/scripts/kb_entry.py
+     M kb-system/scripts/portal.py
