@@ -28,6 +28,7 @@ Operation not permitted，实测于 2026-12-03），日志里明明有域名，�
 """
 import os
 import re
+import socket
 import sys
 import time
 import urllib.request
@@ -86,11 +87,34 @@ def probe(url, timeout=None):
         return (False, None)
 
 
+def lan_ip():
+    """本机局域网地址。UDP connect 不发包，只让内核告诉我们出口网卡的 IP；
+    换网段（今天就从 192.168.1.x 变成 10.30.39.x）时这里会自动跟着变。"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        return ip if ip and not ip.startswith("127.") else ""
+    except OSError:
+        return ""
+    finally:
+        s.close()
+
+
 def write(url, chan):
-    """写 URL.txt（本机当前地址）与 ADDRESS.txt（进仓库给别人看）。"""
+    """写 URL.txt（本机当前地址）与 ADDRESS.txt（进仓库给别人看）。
+
+    ADDRESS.txt 固定四行：时间 / 公网地址 / 通道 / 局域网地址。
+    同伴不在同一网络时看第二行，在同一局域网时看第四行（第 2 行解析只认 lines[1]，
+    所以第 4 行是纯附加信息，不会影响既有脚本）。
+    """
+    ip = lan_ip()
+    lines = [time.strftime("%Y-%m-%d %H:%M:%S"), url, "通道: " + chan]
+    if ip:
+        lines.append("局域网: http://" + ip + ":7801")
     for path, body in (
         (URL, url + chr(10)),
-        (ADDR, time.strftime("%Y-%m-%d %H:%M:%S") + chr(10) + url + chr(10) + "通道: " + chan + chr(10)),
+        (ADDR, chr(10).join(lines) + chr(10)),
     ):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -106,7 +130,7 @@ def addr_url():
 
 def ensure_addr(url, chan):
     """当前通道可用时也要保证 ADDRESS.txt 指向它——否则地址簿会停在旧域名。"""
-    if addr_url() != url:
+    if addr_url() != url or lan_ip() not in read(ADDR):
         write(url, chan)
 
 

@@ -70,14 +70,10 @@ def load(label, path):
 
 def install():
     # 1) cloudflared quick tunnel：快，偶尔 429
+    # 直接跑仓库里的脚本：装到 ~/.local/bin 的副本会和仓库失同步（2026-12-03 踩过）
     src = os.path.join(KB, "scripts", "kb_tunnel_cfq.sh")
-    dst = os.path.join(HOME, ".local", "bin", "feibao-tunnel-cfq.sh")
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    with open(src, encoding="utf-8") as f:
-        body = f.read()
-    with open(dst, "w", encoding="utf-8") as f:
-        f.write(body)
-    os.chmod(dst, 0o755)
+    os.chmod(src, 0o755)
+    dst = src
 
     t1 = plist_text("com.feibao.kbtunnel-cfq", ["/bin/bash", dst], True, 15, True,
                     os.path.join(LOGS, "feibao-tunnel-cfq.log"),

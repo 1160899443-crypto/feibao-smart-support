@@ -136,3 +136,11 @@
      M kb-system/portal/ADDRESS.txt
      M kb-system/scripts/kb_entry.py
      M kb-system/scripts/portal.py
+
+## 2026-12-03 13:53  地址簿加局域网行；隧道安装脚本直连仓库副本（去掉 ~/.local/bin 漂移源）
+
+     M kb-system/CHANGELOG.md
+     M kb-system/portal/ADDRESS.txt
+     M kb-system/scripts/install_schedule.sh
+     M kb-system/scripts/kb_entry.py
+     M kb-system/scripts/kb_install_entry.py

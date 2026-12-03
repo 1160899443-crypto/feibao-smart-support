@@ -57,14 +57,15 @@ case "$MODE" in
     launchctl load "$PLIST2" && echo "✓ 门户常驻已装: 登录自启、崩溃自拉（端口 7801）"
 
     # 3) 公网隧道常驻：localhost.run（SSH 反向隧道，免账号；cloudflared quick tunnel 被 429 限流时的主通道）
-    cp -f "$KB/scripts/kb_tunnel_lhr.sh" "$HOME/.local/bin/feibao-tunnel-lhr.sh" 2>/dev/null || true
-    chmod +x "$HOME/.local/bin/feibao-tunnel-lhr.sh" 2>/dev/null || true
+    # 直接指向仓库里的脚本，不再复制到 ~/.local/bin：
+    # 复制件会过期（2026-12-03 实测：09:34 的旧副本还在往 URL.txt 写，和仓库版打架）
+    chmod +x "$KB/scripts/kb_tunnel_lhr.sh" 2>/dev/null || true
     PLIST3="$(write_plist com.feibao.kbtunnel-lhr "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
 <plist version=\"1.0\"><dict>
   <key>Label</key><string>com.feibao.kbtunnel-lhr</string>
   <key>ProgramArguments</key><array>
-    <string>/bin/bash</string><string>$HOME/.local/bin/feibao-tunnel-lhr.sh</string>
+    <string>/bin/bash</string><string>$KB/scripts/kb_tunnel_lhr.sh</string>
   </array>
   <key>WorkingDirectory</key><string>$HOME/Library/Logs</string>
   <key>RunAtLoad</key><true/>
