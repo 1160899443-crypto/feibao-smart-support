@@ -86,3 +86,11 @@
 
      M kb-system/CHANGELOG.md
     ?? kb-system/scripts/kb_setup_named_tunnel.sh
+
+## 2026-12-03 10:38  地址簿修复 + 通道文档：ADDRESS.txt 跟随最新域名；补 Cloudflare 固定域名切换路径
+
+     M kb-system/CHANGELOG.md
+     M kb-system/README.md
+     M kb-system/portal/ADDRESS.txt
+     M kb-system/scripts/kb_tunnel_lhr.sh
+     M kb-system/scripts/kb_url_watch.py

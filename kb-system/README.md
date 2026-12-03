@@ -105,16 +105,27 @@ cat kb-system/.secrets/portal.json
 
 ---
 
-## 七、公网访问通道（两套，默认前者）
+## 七、公网访问通道（三条，当前用第 1 条）
 
-同伴在自己网络里访问，走 SSH 反向隧道，同伴侧零安装：
+同伴在自己网络里访问，同伴侧零安装。三条通道都只把 127.0.0.1:7801 反代出去，鉴权仍在门户这一层（HTTP Basic）。
 
 | 通道 | 命令 | 特点 |
 |---|---|---|
-| localhost.run（默认） | `./kb-system/scripts/kb_tunnel_lhr.sh` | 免账号；域名形如 `https://xxxxxxxx.app.lhr.life`；重启换域名；被 launchd 任务 com.feibao.kbtunnel-lhr 常驻托管 |
-| cloudflared（备用） | `./kb-system/scripts/kb_tunnel.sh start` | 域名形如 `https://xxx.trycloudflare.com`；无账号 quick tunnel 会被 Cloudflare 限流（429 Tunnelstore request failed），故降为备用 |
+| 1. localhost.run（当前在用） | `./kb-system/scripts/kb_tunnel_lhr.sh`（launchd 任务 com.feibao.kbtunnel-lhr 常驻） | 免账号；域名形如 `https://xxxxxxxx.app.lhr.life`；**每次重连换域名**，所以配了地址簿兜底 |
+| 2. Cloudflare 命名隧道（固定域名） | `./kb-system/scripts/kb_setup_named_tunnel.sh <根域名> kb`（launchd 任务 com.feibao.kbtunnel-cf） | 域名永久固定（如 `https://kb.example.com`），重启不变；**前置**：域名已托管到 Cloudflare（NS 指向 CF）并跑过一次 `cloudflared tunnel login` |
+| 3. cloudflared quick（备用） | `./kb-system/scripts/kb_tunnel.sh start` | 域名形如 `https://xxx.trycloudflare.com`；当前出口 IP 被 Cloudflare 限流（429 Tunnelstore request failed），仅备用 |
 
-两套都只把 127.0.0.1:7801 反代出去，鉴权仍在门户这一层（HTTP Basic）。
+### 7.1 地址簿（通道 1 的兜底，也是同伴查地址的唯一入口）
+
+- `kb-system/portal/URL.txt`：本机当前地址，**不进仓库**（每次都变）。
+- `kb-system/portal/ADDRESS.txt`：**进仓库**，两行「时间 + 地址」，同伴随时看
+  `https://raw.githubusercontent.com/1160899443-crypto/feibao-smart-support/main/kb-system/portal/ADDRESS.txt`。
+- 写地址的两个人：`kb_tunnel_lhr.sh`（拿到域名当场写）与 `kb_url_watch.py`（每 10 秒扫日志补写，launchd 任务 com.feibao.kburlwatch）。
+- 2026-12-03 修过的坑：`kb_url_watch.py` 原来只判断 ADDRESS.txt 是否存在就早退，导致地址簿永远停在第一次写入的域名上；现在改为比对最后一行的地址是否与当前一致，不一致就重写。
+
+### 7.2 什么时候切到通道 2
+
+想要「一个地址永久不变、同伴不用问人」时才需要买域名（.top/.xyz 首年约 ¥10–30）。买了之后：域名 NS 改成 Cloudflare 给的两个 → `cloudflared tunnel login` → 跑 `kb_setup_named_tunnel.sh <根域名> kb`，脚本自动建隧道、绑 DNS、停通道 1、装 com.feibao.kbtunnel-cf、写地址簿并探测 /health，200 才算成功。
 
 ## 八、智能更新（kb_ingest.py，五步）
 

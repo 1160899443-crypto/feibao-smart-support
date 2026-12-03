@@ -62,12 +62,26 @@ def write(url):
     os.replace(tmp2, ADDR)
 
 
+def addr_ok(url):
+    """ADDRESS.txt 的最后一非空行是不是这个地址。
+
+    以前这里只判断 os.path.exists(ADDR)：只要文件存在就早退，
+    于是 ADDRESS.txt 会永远停在第一次写入的域名上（URL.txt 被别的脚本改过也不会跟着变）。
+    """
+    try:
+        with open(ADDR, encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+    except FileNotFoundError:
+        return False
+    return bool(lines) and lines[-1] == url
+
+
 def sync(verbose=True):
     host = latest_host()
     if not host:
         return None
     url = "https://" + host
-    if url == current() and os.path.exists(ADDR):
+    if url == current() and addr_ok(url):
         return url
     write(url)
     if verbose:
