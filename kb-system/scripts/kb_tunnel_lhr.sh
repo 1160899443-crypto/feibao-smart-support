@@ -13,8 +13,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # 装在 ~/.local/bin 时 HERE 不是仓库，改为从固定位置找仓库
 KB="${KB_DIR:-$HOME/Documents/cuiyuanke-workbench/工作区/工作/共享知识库系统/01-知识库改动/kb-system}"
 PORTFILE="$KB/portal/PORT.txt"
-URLFILE="$KB/portal/URL.txt"
-ADDRFILE="$KB/portal/ADDRESS.txt"
+# 只写"本通道自己"的地址文件；对外地址由 kb_entry.py 统一挑（见 kb_entry.py 注释）
+URLFILE="$KB/portal/URL-lhr.txt"
 LOGFILE="$KB/portal/tunnel-lhr.log"
 
 PORT=7801
@@ -41,10 +41,6 @@ while IFS= read -r line; do
     chmod u+w "$URLFILE" 2>/dev/null || true
     printf '%s\n' "$u" > "$URLFILE.tmp" 2>/dev/null || true
     if mv -f "$URLFILE.tmp" "$URLFILE" 2>/dev/null; then
-      # 地址簿（进仓库、同伴可查）也顺手更新，别等 kb_url_watch 兜底
-      chmod u+w "$ADDRFILE" 2>/dev/null || true
-      printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$u" > "$ADDRFILE.tmp" 2>/dev/null || true
-      mv -f "$ADDRFILE.tmp" "$ADDRFILE" 2>/dev/null || echo "$(date '+%Y-%m-%d %H:%M:%S') WARN 写 ADDRESS.txt 失败: $u" >> "$LOGFILE"
       echo "$(date '+%Y-%m-%d %H:%M:%S') URL $u" >> "$LOGFILE"
     else
       echo "$(date '+%Y-%m-%d %H:%M:%S') WARN 写 URL.txt 失败: $u" >> "$LOGFILE"

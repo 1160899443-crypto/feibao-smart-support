@@ -93,16 +93,18 @@ case "$MODE" in
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/feibao-urlwatch.err</string>
 </dict></plist>")"
     launchctl unload "$PLIST4" 2>/dev/null
-    launchctl load "$PLIST4" && echo "✓ 公网域名同步守护已装: 每 10 秒对齐 URL.txt 与真实域名"
+    launchctl load "$PLIST4" 2>/dev/null && echo "· 旧域名守护已临时装上（下一步由双通道调度接管）" || true
+    # 5) 公网入口双通道（cloudflared quick + localhost.run）+ 地址调度：plist 由 python 生成，避免 shell 引号转义出错
+    "$PY" "$KB/scripts/kb_install_entry.py" install
     ;;
   uninstall)
-    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel com.feibao.kbtunnel-lhr com.feibao.kburlwatch; do
+    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel com.feibao.kbtunnel-lhr com.feibao.kburlwatch com.feibao.kbtunnel-cfq com.feibao.kbentry; do
       launchctl unload "$LA/$l.plist" 2>/dev/null && echo "已卸载 $l"
       rm -f "$LA/$l.plist"
     done
     ;;
   status)
-    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel-lhr com.feibao.kburlwatch; do
+    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel-lhr com.feibao.kburlwatch com.feibao.kbtunnel-cfq com.feibao.kbentry; do
       if launchctl list | grep -q "$l"; then
         echo "$l: 已加载"
       else

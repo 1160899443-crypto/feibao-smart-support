@@ -94,3 +94,15 @@
      M kb-system/portal/ADDRESS.txt
      M kb-system/scripts/kb_tunnel_lhr.sh
      M kb-system/scripts/kb_url_watch.py
+
+## 2026-12-03 10:43  公网入口改双通道：cf quick + lhr 并行，kb_entry 每 20 秒挑活通道写地址簿
+
+     M .gitignore
+     M kb-system/CHANGELOG.md
+     M kb-system/README.md
+     M kb-system/portal/ADDRESS.txt
+     M kb-system/scripts/install_schedule.sh
+     M kb-system/scripts/kb_tunnel_lhr.sh
+    ?? kb-system/scripts/kb_entry.py
+    ?? kb-system/scripts/kb_install_entry.py
+    ?? kb-system/scripts/kb_tunnel_cfq.sh

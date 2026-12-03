@@ -105,27 +105,41 @@ cat kb-system/.secrets/portal.json
 
 ---
 
-## 七、公网访问通道（三条，当前用第 1 条）
+## 七、公网访问通道（三条，当前跑「双通道 + 自动切换」）
 
 同伴在自己网络里访问，同伴侧零安装。三条通道都只把 127.0.0.1:7801 反代出去，鉴权仍在门户这一层（HTTP Basic）。
 
-| 通道 | 命令 | 特点 |
+| 通道 | 谁在跑 | 特点 |
 |---|---|---|
-| 1. localhost.run（当前在用） | `./kb-system/scripts/kb_tunnel_lhr.sh`（launchd 任务 com.feibao.kbtunnel-lhr 常驻） | 免账号；域名形如 `https://xxxxxxxx.app.lhr.life`；**每次重连换域名**，所以配了地址簿兜底 |
-| 2. Cloudflare 命名隧道（固定域名） | `./kb-system/scripts/kb_setup_named_tunnel.sh <根域名> kb`（launchd 任务 com.feibao.kbtunnel-cf） | 域名永久固定（如 `https://kb.example.com`），重启不变；**前置**：域名已托管到 Cloudflare（NS 指向 CF）并跑过一次 `cloudflared tunnel login` |
-| 3. cloudflared quick（备用） | `./kb-system/scripts/kb_tunnel.sh start` | 域名形如 `https://xxx.trycloudflare.com`；当前出口 IP 被 Cloudflare 限流（429 Tunnelstore request failed），仅备用 |
+| cf（免账号 quick） | `kb_tunnel_cfq.sh`，launchd 任务 com.feibao.kbtunnel-cfq | 域名形如 `https://xxx.trycloudflare.com`；快，但 Cloudflare 会间歇 429 |
+| lhr（免账号 SSH） | `kb_tunnel_lhr.sh`，launchd 任务 com.feibao.kbtunnel-lhr | 域名形如 `https://xxx.app.lhr.life`；稳，但免费档会被限速（日志里每分钟慢 45–60 秒） |
+| fixed（命名隧道） | `kb_setup_named_tunnel.sh <根域名> kb`，launchd 任务 com.feibao.kbtunnel-cf | 域名永久固定；**前置**：域名托管到 Cloudflare + `cloudflared tunnel login`；当前未装（2026-12-03 用户选择先不买域名） |
 
-### 7.1 地址簿（通道 1 的兜底，也是同伴查地址的唯一入口）
+### 7.1 地址调度：kb_entry.py（谁活就用谁）
 
-- `kb-system/portal/URL.txt`：本机当前地址，**不进仓库**（每次都变）。
-- `kb-system/portal/ADDRESS.txt`：**进仓库**，两行「时间 + 地址」，同伴随时看
-  `https://raw.githubusercontent.com/1160899443-crypto/feibao-smart-support/main/kb-system/portal/ADDRESS.txt`。
-- 写地址的两个人：`kb_tunnel_lhr.sh`（拿到域名当场写）与 `kb_url_watch.py`（每 10 秒扫日志补写，launchd 任务 com.feibao.kburlwatch）。
-- 2026-12-03 修过的坑：`kb_url_watch.py` 原来只判断 ADDRESS.txt 是否存在就早退，导致地址簿永远停在第一次写入的域名上；现在改为比对最后一行的地址是否与当前一致，不一致就重写。
+两条免账号通道都保证不了单条长期可用，所以**同时跑**，由 `kb_entry.py`（launchd 任务 com.feibao.kbentry，每 20 秒一轮）决定地址簿指向谁：
 
-### 7.2 什么时候切到通道 2
+1. 当前地址还通 → 什么都不改，避免地址来回抖；
+2. 当前不通 → 按 cf → lhr → fixed 顺序探 `/health`（每个 8 秒超时），第一个 200 的写进 URL.txt 与 ADDRESS.txt；
+3. 全都不通 → 只记日志，地址簿保留最后一次可用值。
 
-想要「一个地址永久不变、同伴不用问人」时才需要买域名（.top/.xyz 首年约 ¥10–30）。买了之后：域名 NS 改成 Cloudflare 给的两个 → `cloudflared tunnel login` → 跑 `kb_setup_named_tunnel.sh <根域名> kb`，脚本自动建隧道、绑 DNS、停通道 1、装 com.feibao.kbtunnel-cf、写地址簿并探测 /health，200 才算成功。
+各通道只写自己的文件：cf 写 `portal/URL-cf.txt`，lhr 写 `portal/URL-lhr.txt`（都在 .gitignore 里）。只有 kb_entry.py 写 `URL.txt` 与 `ADDRESS.txt`——**地址簿只有一个写者**，这是 2026-12-03 两个写者互相覆盖之后定下的规矩。
+
+### 7.2 同伴怎么拿地址（唯一入口）
+
+- `kb-system/portal/ADDRESS.txt`：**进仓库**，三行（时间 / 地址 / 通道），同伴随时看
+  `https://raw.githubusercontent.com/1160899443-crypto/feibao-smart-support/main/kb-system/portal/ADDRESS.txt`
+- `kb-system/portal/URL.txt`：本机当前地址，不进 git（每次换域名都变）。
+- 账号是 Basic 的 kb，密码在 `.secrets/portal.json`（0600，不进 git）；换域名不影响密码。
+
+### 7.3 2026-12-03 踩过的两个坑
+
+1. `kb_url_watch.py` 只判断 ADDRESS.txt 存不存在就早退，地址簿永远停在第一次写入的域名上 → 改为比对最后一行地址（addr_ok()）。该脚本已被 kb_entry.py 取代并卸载。
+2. 隧道脚本被复制到 `~/.local/bin` 后再运行，脚本里用 `dirname $0/..` 推 KB，推出 `~/.local`，日志与 URL-cf.txt 全写到不存在的 `~/.local/portal/` → 报 `line 17: .../portal/tunnel-cfq.log: No such file or directory`，cf 通道永远拿不到地址。修法：KB 固定按 `$KB_DIR` 或仓库绝对路径解析，并先 `mkdir -p "$KB/portal"`。
+
+### 7.4 想「一个地址永不变」
+
+只有 fixed 通道能做到：买域名（.top/.xyz 首年约 ¥10–30）→ NS 改成 Cloudflare 给的两个 → `cloudflared tunnel login` → 跑 `kb_setup_named_tunnel.sh <根域名> kb`，脚本自动建隧道、绑 DNS、停 lhr、装 com.feibao.kbtunnel-cf、写地址簿并探测 /health，200 才算成功。
 
 ## 八、智能更新（kb_ingest.py，五步）
 
@@ -171,7 +185,7 @@ $PY kb-system/scripts/kb_ingest.py --text "一段新内容" --title 标题 --app
 ```
 kb-system/
   README.md              本文件
-  scripts/               11 个脚本（含 kb_ingest.py、kb_url_watch.py）
+  scripts/               13 个脚本（含 kb_ingest.py、kb_entry.py、kb_tunnel_cfq.sh、kb_install_entry.py）
   meta/index.json        文档清单（门户、门禁共用）
   meta/manifest.json     原件指纹
   meta/sync-report.md    上游同步报告
@@ -179,6 +193,9 @@ kb-system/
   backups/push.log       推送日志（谁、什么时候、推了什么）
   portal/URL.txt         公网地址（不进 git，每次换域名都变）
   portal/ADDRESS.txt     地址簿（进 git，同伴可拿 raw 链接查当前地址）
+  portal/URL-cf.txt      cf 通道拿到的地址（不进 git，由 kb_entry 读取）
+  portal/URL-lhr.txt     lhr 通道拿到的地址（不进 git，由 kb_entry 读取）
+  portal/tunnel-cfq.log  quick tunnel 日志
   portal/tunnel.log      云隧道日志（cloudflared 备用通道）
   portal/tunnel-lhr.log  SSH 隧道日志（localhost.run 主通道，超 2MB 自动轮转）
   .secrets/portal.json   门户账号密码（0600，不进 git）
