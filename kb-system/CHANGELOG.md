@@ -116,3 +116,9 @@
 
      M kb-system/CHANGELOG.md
      M kb-system/portal/ADDRESS.txt
+
+## 2026-12-03 13:15  地址簿修复：当前通道可用时同步 ADDRESS.txt；候选补上 URL.txt 里的地址
+
+     M kb-system/CHANGELOG.md
+     M kb-system/portal/ADDRESS.txt
+     M kb-system/scripts/kb_entry.py

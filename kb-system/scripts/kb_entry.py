@@ -28,7 +28,7 @@ PORTAL = os.path.join(KB, "portal")
 URL = os.path.join(PORTAL, "URL.txt")
 ADDR = os.path.join(PORTAL, "ADDRESS.txt")
 CANDS = [("cf", "URL-cf.txt"), ("lhr", "URL-lhr.txt"), ("fixed", "URL-fixed.txt")]
-TIMEOUT = 8
+TIMEOUT = 15
 
 
 def read(p):
@@ -43,7 +43,9 @@ def probe(url):
     try:
         with urllib.request.urlopen(url + "/health", timeout=TIMEOUT) as r:
             return r.status == 200
-    except Exception:
+    except Exception as e:
+        if os.environ.get("KB_DEBUG"):
+            print("  探活失败", url, type(e).__name__, e, flush=True)
         return False
 
 
@@ -59,6 +61,17 @@ def write(url, chan):
     os.replace(tmp2, ADDR)
 
 
+def addr_url():
+    lines = [x for x in read(ADDR).splitlines() if x.strip()]
+    return lines[1].strip() if len(lines) > 1 else ""
+
+
+def ensure_addr(url, chan):
+    """当前通道可用时也要保证 ADDRESS.txt 指向它——否则地址簿会停在旧域名。"""
+    if addr_url() != url:
+        write(url, chan)
+
+
 def candidates():
     out = []
     for chan, fn in CANDS:
@@ -70,11 +83,15 @@ def candidates():
 
 def tick(verbose=True):
     cands = candidates()
+    cur = read(URL)
+    # 某条通道的 URL 文件可能没写成功（历史坑），URL.txt 里的地址只要还活着就得算候选
+    if cur.startswith("http") and all(u != cur for _, u in cands):
+        cands.append(("cur", cur.rstrip("/")))
     if not cands:
         return None
-    cur = read(URL)
     for chan, u in cands:
         if u == cur and probe(u):
+            ensure_addr(u, chan)
             return u
     for chan, u in cands:
         if probe(u):
