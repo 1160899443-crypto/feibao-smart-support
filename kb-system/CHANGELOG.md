@@ -81,3 +81,8 @@
      M kb-system/CHANGELOG.md
      M kb-system/README.md
      M kb-system/scripts/kb_ingest.py
+
+## 2026-12-03 10:34  kb: 同步治理层与内容更新（1 项文件变化）
+
+     M kb-system/CHANGELOG.md
+    ?? kb-system/scripts/kb_setup_named_tunnel.sh
