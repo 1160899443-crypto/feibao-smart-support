@@ -1,4 +1,4 @@
-2026-12-03 20:13:33
-https://six-frozen-exceptional-full.trycloudflare.com
-通道: cf
-局域网: http://10.30.39.250:7801
+2026-12-04 01:19:51
+https://c5aee4edbd6311.app.lhr.life
+通道: lhr
+局域网: http://192.168.1.45:7801
