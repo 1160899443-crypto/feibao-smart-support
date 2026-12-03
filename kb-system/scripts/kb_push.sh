@@ -93,6 +93,10 @@ fi
 
 step "7/8 打版本标"
 TAG="kb-$(date +%Y%m%d-%H%M)"
+# 同一分钟内连推两次会撞名；撞到已存在的标签就补秒，保证标签指向本次提交
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+  [ "$(git rev-parse "$TAG^{commit}")" != "$(git rev-parse HEAD)" ] && TAG="$TAG-$(date +%S)"
+fi
 git tag -f "$TAG" >/dev/null 2>&1
 echo "tag: $TAG"
 

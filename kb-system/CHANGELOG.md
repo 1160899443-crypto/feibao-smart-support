@@ -52,3 +52,9 @@
      M kb-system/CHANGELOG.md
      M kb-system/meta/manifest.json
      M kb-system/scripts/kb_push.sh
+
+## 2026-12-03 09:22  推送脚本：同分钟连推时标签自动补秒，避免撞名
+
+     M kb-system/CHANGELOG.md
+     M kb-system/meta/manifest.json
+     M kb-system/scripts/kb_push.sh
