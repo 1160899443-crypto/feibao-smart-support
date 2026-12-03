@@ -12,7 +12,7 @@
 cd /Users/cuiyuanke/Documents/cuiyuanke-workbench/工作区/工作/共享知识库系统/01-知识库改动
 
 ./kb-system/scripts/portal.py                 # 起门户（默认 7801，账号密码见下）
-./kb-system/scripts/kb_tunnel.sh start        # 起公网隧道，地址写进 portal/URL.txt
+./kb-system/scripts/kb_tunnel_lhr.sh          # 起公网隧道（localhost.run，免账号），地址写进 portal/URL.txt
 ./kb-system/scripts/kb_push.sh --msg "说明"   # 改完了，一键校验+快照+提交+推送
 ./kb-system/scripts/kb_doctor.py              # 体检，8 项，红了就照提示修
 ```
@@ -53,7 +53,8 @@ cat kb-system/.secrets/portal.json
 | kb_rollback.py | 回到某个提交 / 打救援分支 / 整包还原 | list、tag、snap、undo |
 | kb_doctor.py | 八项体检，一条命令看全身 | 出问题先跑它 |
 | portal.py | 只读门户：检索、浏览、看图 | 7801 |
-| kb_tunnel.sh | 公网隧道，同伴不装东西也能看 | start / stop / url |
+| kb_tunnel_lhr.sh | 公网隧道主通道：SSH 反向隧道到 localhost.run，免账号、不掉 429 | 直接跑，Ctrl-C 结束 |
+| kb_tunnel.sh | 公网隧道备用通道：cloudflared quick tunnel | start / stop / url |
 
 ---
 
@@ -61,6 +62,8 @@ cat kb-system/.secrets/portal.json
 
 **A. 只是看**
 浏览器开 http://本机IP:7801 ，或 portal/URL.txt 里的公网地址，输入账号密码。
+
+> 公网地址每次隧道重启会变（localhost.run 免费域名是随机的），以 portal/URL.txt 为准；门户页脚也印着当前地址。
 
 **B. 要改一篇**
 1. 复制 changes/_template/ 成 changes/$(date +%Y%m%d)-简述/
@@ -100,7 +103,18 @@ cat kb-system/.secrets/portal.json
 
 ---
 
-## 七、文件清单
+## 七、公网访问通道（两套，默认前者）
+
+同伴在自己网络里访问，走 SSH 反向隧道，同伴侧零安装：
+
+| 通道 | 命令 | 特点 |
+|---|---|---|
+| localhost.run（默认） | `./kb-system/scripts/kb_tunnel_lhr.sh` | 免账号；域名形如 `https://xxxxxxxx.app.lhr.life`；重启换域名；被 launchd 任务 com.feibao.kbtunnel-lhr 常驻托管 |
+| cloudflared（备用） | `./kb-system/scripts/kb_tunnel.sh start` | 域名形如 `https://xxx.trycloudflare.com`；无账号 quick tunnel 会被 Cloudflare 限流（429 Tunnelstore request failed），故降为备用 |
+
+两套都只把 127.0.0.1:7801 反代出去，鉴权仍在门户这一层（HTTP Basic）。
+
+## 八、文件清单
 
 ```
 kb-system/
@@ -112,7 +126,8 @@ kb-system/
   backups/*.tar.gz       每次推送前的快照（最近 10 份）
   backups/push.log       推送日志（谁、什么时候、推了什么）
   portal/URL.txt         公网地址
-  portal/tunnel.log      隧道日志
+  portal/tunnel.log      云隧道日志（cloudflared 备用通道）
+  portal/tunnel-lhr.log  SSH 隧道日志（localhost.run 主通道，超 2MB 自动轮转）
   .secrets/portal.json   门户账号密码（0600，不进 git）
 changes/
   _template/change.md    变更包模板

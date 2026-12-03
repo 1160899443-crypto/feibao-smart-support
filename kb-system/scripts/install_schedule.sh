@@ -56,35 +56,35 @@ case "$MODE" in
     launchctl unload "$PLIST2" 2>/dev/null
     launchctl load "$PLIST2" && echo "✓ 门户常驻已装: 登录自启、崩溃自拉（端口 7801）"
 
-    # 3) 公网隧道常驻（KeepAlive；GODEBUG 让 cloudflared 走纯 Go 解析器读 resolv.conf）
-    PLIST3="$(write_plist com.feibao.kbtunnel "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+    # 3) 公网隧道常驻：localhost.run（SSH 反向隧道，免账号；cloudflared quick tunnel 被 429 限流时的主通道）
+    cp -f "$KB/scripts/kb_tunnel_lhr.sh" "$HOME/.local/bin/feibao-tunnel-lhr.sh" 2>/dev/null || true
+    chmod +x "$HOME/.local/bin/feibao-tunnel-lhr.sh" 2>/dev/null || true
+    PLIST3="$(write_plist com.feibao.kbtunnel-lhr "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
 <plist version=\"1.0\"><dict>
-  <key>Label</key><string>com.feibao.kbtunnel</string>
+  <key>Label</key><string>com.feibao.kbtunnel-lhr</string>
   <key>ProgramArguments</key><array>
-    <string>$HOME/.local/bin/cloudflared</string><string>tunnel</string><string>--no-autoupdate</string>
-    <string>--url</string><string>http://127.0.0.1:7801</string>
+    <string>/bin/bash</string><string>$HOME/.local/bin/feibao-tunnel-lhr.sh</string>
   </array>
   <key>WorkingDirectory</key><string>$HOME/Library/Logs</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$HOME/Library/Logs/feibao-tunnel.log</string>
-  <key>StandardErrorPath</key><string>$HOME/Library/Logs/feibao-tunnel.err</string>
-  <key>EnvironmentVariables</key><dict>
-    <key>GODEBUG</key><string>netdns=go</string>
-  </dict>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/feibao-tunnel-lhr.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/feibao-tunnel-lhr.err</string>
 </dict></plist>")"
     launchctl unload "$PLIST3" 2>/dev/null
-    launchctl load "$PLIST3" && echo "✓ 公网隧道常驻已装: 登录自启、掉线自拉（地址变后跑 kb_tunnel.sh url 看新址）"
+    launchctl load "$PLIST3" && echo "✓ 公网隧道常驻已装（localhost.run）: 登录自启、掉线自拉；地址写 kb-system/portal/URL.txt"
+    launchctl unload "$LA/com.feibao.kbtunnel.plist" 2>/dev/null && rm -f "$LA/com.feibao.kbtunnel.plist" && echo "· 已移除旧的 cloudflared 隧道任务（改为按需手动启动）" || true
     ;;
   uninstall)
-    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel; do
+    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel com.feibao.kbtunnel-lhr; do
       launchctl unload "$LA/$l.plist" 2>/dev/null && echo "已卸载 $l"
       rm -f "$LA/$l.plist"
     done
     ;;
   status)
-    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel; do
+    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel-lhr; do
       if launchctl list | grep -q "$l"; then
         echo "$l: 已加载"
       else

@@ -39,3 +39,10 @@
      M kb-system/CHANGELOG.md
     ?? kb-system/portal/
     ?? kb-system/scripts/kb_tunnel_lhr.sh
+
+## 2026-12-03 09:21  公网隧道切到 localhost.run（cloudflared 429 兜底）+ 安装脚本与 README 同步
+
+     M kb-system/CHANGELOG.md
+     M kb-system/README.md
+     M kb-system/meta/manifest.json
+     M kb-system/scripts/install_schedule.sh
