@@ -106,3 +106,8 @@
     ?? kb-system/scripts/kb_entry.py
     ?? kb-system/scripts/kb_install_entry.py
     ?? kb-system/scripts/kb_tunnel_cfq.sh
+
+## 2026-12-03 11:04  kb: 同步治理层与内容更新（1 项文件变化）
+
+     M kb-system/CHANGELOG.md
+     M kb-system/portal/ADDRESS.txt
