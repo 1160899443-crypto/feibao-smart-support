@@ -76,15 +76,33 @@ case "$MODE" in
     launchctl unload "$PLIST3" 2>/dev/null
     launchctl load "$PLIST3" && echo "✓ 公网隧道常驻已装（localhost.run）: 登录自启、掉线自拉；地址写 kb-system/portal/URL.txt"
     launchctl unload "$LA/com.feibao.kbtunnel.plist" 2>/dev/null && rm -f "$LA/com.feibao.kbtunnel.plist" && echo "· 已移除旧的 cloudflared 隧道任务（改为按需手动启动）" || true
+
+    # 4) 公网域名同步守护：隧道换域名后 10 秒内把 URL.txt 改成新地址
+    PLIST4="$(write_plist com.feibao.kburlwatch "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\"><dict>
+  <key>Label</key><string>com.feibao.kburlwatch</string>
+  <key>ProgramArguments</key><array>
+    <string>$PY</string><string>$KB/scripts/kb_url_watch.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>$HOME/Library/Logs</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/feibao-urlwatch.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/feibao-urlwatch.err</string>
+</dict></plist>")"
+    launchctl unload "$PLIST4" 2>/dev/null
+    launchctl load "$PLIST4" && echo "✓ 公网域名同步守护已装: 每 10 秒对齐 URL.txt 与真实域名"
     ;;
   uninstall)
-    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel com.feibao.kbtunnel-lhr; do
+    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel com.feibao.kbtunnel-lhr com.feibao.kburlwatch; do
       launchctl unload "$LA/$l.plist" 2>/dev/null && echo "已卸载 $l"
       rm -f "$LA/$l.plist"
     done
     ;;
   status)
-    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel-lhr; do
+    for l in com.feibao.kbpush com.feibao.portal com.feibao.kbtunnel-lhr com.feibao.kburlwatch; do
       if launchctl list | grep -q "$l"; then
         echo "$l: 已加载"
       else

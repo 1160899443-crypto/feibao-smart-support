@@ -58,3 +58,11 @@
      M kb-system/CHANGELOG.md
      M kb-system/meta/manifest.json
      M kb-system/scripts/kb_push.sh
+
+## 2026-12-03 09:35  新增 URL 守护：隧道换域名自动同步 URL.txt 与页脚（kb_url_watch.py + launchd）
+
+     M kb-system/CHANGELOG.md
+     D kb-system/portal/URL.txt.tmp
+     M kb-system/scripts/install_schedule.sh
+     M kb-system/scripts/kb_tunnel_lhr.sh
+    ?? kb-system/scripts/kb_url_watch.py
