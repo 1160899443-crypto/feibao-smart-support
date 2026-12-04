@@ -264,3 +264,8 @@
 
      M kb-system/CHANGELOG.md
      M kb-system/portal/ADDRESS.txt
+
+## 2026-12-04 15:31  kb: 同步治理层与内容更新（1 项文件变化）
+
+     M kb-system/CHANGELOG.md
+     M kb-system/portal/ADDRESS.txt
